@@ -77,16 +77,20 @@ Hosts can schedule an episode with no guest through the same site, so the record
 HOST_EMAILS=host-one@example.com,host-two@example.com
 ```
 
-A signed-in host sees an **Episode (no guest) / Book as guest** switch above the slot list (host mode is the default). Scheduling an episode:
+A signed-in host sees an **Schedule as host / Book as guest** switch above the slot list (host mode is the default). Scheduling an episode:
 
 - uses the same slots guests see (and, like any recording, blocks that day for guests); the server re-checks the slot is still open and rejects it otherwise, so two hosts can't book the same day from stale pages
 - requires a topic, which becomes the event title as-is
 - creates a Zoom meeting and a recordings-calendar event with no attendees (nobody gets an invite email), with a description starting `Host-only episode (no guest)`
 - sends a Pushover notification titled `Host episode scheduled: <topic>` instead of `New booking`
 
+### Scheduling for a guest
+
+To book a guest at a time you've already agreed with them, use the same host form and fill in **Guest emails** (optional, comma-separated, up to 10). Then the event invites only those guests (Google sends them the invite with the Zoom link), is marked `otEpisodeType: guest`, has a description starting `Recording session on the Overtalking Podcast.`, and the Pushover title is `Guest episode scheduled: <topic>`. The time still has to be one of the open slots. Guests are added by email only, so the attendee has no display name.
+
 The server checks `HOST_EMAILS` on every request to `POST /api/host-episode`, so non-hosts get a `403` even calling the API directly. Host status is never stored in the session cookie: removing an address and restarting revokes access immediately.
 
-Every event this app creates carries private extended properties: `otEpisodeType` (`guest` or `host-only`) and `otBookedBy` (the signed-in email). Use `otEpisodeType` to tell episode types apart; don't infer it from attendees. Events from before this change have neither property and are all guest bookings.
+Every event this app creates carries private extended properties: `otEpisodeType` (`guest` or `host-only`) and `otBookedBy` (the signed-in email; for a guest episode a host scheduled, this is the host, not the guest). Use `otEpisodeType` to tell episode types apart; don't infer it from attendees. Events from before this change have neither property and are all guest bookings.
 
 ## Deploy
 

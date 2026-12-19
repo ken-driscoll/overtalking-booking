@@ -15,6 +15,7 @@ export default function SlotPicker({ user, onSignOut, coverImage }: Props) {
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
   const [booked, setBooked] = useState(false);
   const [zoomUrl, setZoomUrl] = useState<string | null>(null);
+  const [invited, setInvited] = useState<string[]>([]);
   // Hosts land in host-episode mode; booking as a guest is the unusual case for them.
   const [hostMode, setHostMode] = useState(!!user.isHost);
 
@@ -31,7 +32,9 @@ export default function SlotPicker({ user, onSignOut, coverImage }: Props) {
           <div>
             <h2 className="font-display text-3xl text-ot-onbg">Episode scheduled!</h2>
             <p className="mt-2 text-ot-onbg/70 text-base">
-              It's on the recordings calendar. No invites were sent.
+              {invited.length > 0
+                ? `It's on the recordings calendar. Invite sent to ${invited.join(', ')}.`
+                : "It's on the recordings calendar. No invites were sent."}
             </p>
             {zoomUrl ? (
               <a
@@ -57,7 +60,7 @@ export default function SlotPicker({ user, onSignOut, coverImage }: Props) {
           </div>
         )}
         <button
-          onClick={() => { setBooked(false); setZoomUrl(null); refetch(); }}
+          onClick={() => { setBooked(false); setZoomUrl(null); setInvited([]); refetch(); }}
           className="bg-white/60 text-ot-black font-semibold rounded-xl px-8 py-3 active:scale-95 transition-transform"
         >
           View more slots
@@ -105,7 +108,7 @@ export default function SlotPicker({ user, onSignOut, coverImage }: Props) {
             className="mt-4 grid grid-cols-2 gap-1 bg-ot-onbg/10 rounded-xl p-1"
           >
             {[
-              { value: true, label: 'Episode (no guest)' },
+              { value: true, label: 'Schedule as host' },
               { value: false, label: 'Book as guest' },
             ].map((opt) => (
               <button
@@ -179,7 +182,7 @@ export default function SlotPicker({ user, onSignOut, coverImage }: Props) {
           slot={selectedSlot}
           hostEpisode={hostMode}
           onClose={(refresh) => { setSelectedSlot(null); if (refresh) refetch(); }}
-          onBooked={(url) => { setSelectedSlot(null); setZoomUrl(url ?? null); setBooked(true); }}
+          onBooked={(url, guests) => { setSelectedSlot(null); setZoomUrl(url ?? null); setInvited(guests ?? []); setBooked(true); }}
         />
       )}
     </div>

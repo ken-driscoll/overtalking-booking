@@ -9,19 +9,42 @@ interface Props {
   hostEpisode?: boolean;
   // refresh: true when the server said the slot is gone, so the list is stale.
   onClose: (refresh?: boolean) => void;
-  onBooked: (zoomUrl?: string) => void;
+  // invited: guest emails the host added (host mode only), so the success
+  // screen can say who got the invite.
+  onBooked: (zoomUrl?: string, invited?: string[]) => void;
+}
+
+// Matches the server's check in lib/booking.ts closely enough to catch typos
+// before submit; the server still validates.
+const EMAIL_RE = /^[^\s@<>(),;:"[\]]+@[^\s@<>(),;:"[\]]+\.[^\s@<>(),;:"[\]]+$/;
+const MAX_GUEST_EMAILS = 10;
+
+function splitEmails(text: string): string[] {
+  return [...new Set(text.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))];
 }
 
 export default function BookingModal({ slot, hostEpisode = false, onClose, onBooked }: Props) {
   // Hosts can pick any topic, so the October film dropdown is guest-only.
   const isOctober = theme.id === 'october' && !hostEpisode;
   const [topic, setTopic] = useState('');
+  const [guestText, setGuestText] = useState('');
+  // Only complain about the emails once the host leaves the field or submits,
+  // not on every keystroke while an address is half-typed.
+  const [guestTouched, setGuestTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [slotTaken, setSlotTaken] = useState(false);
   const [bookedMovies, setBookedMovies] = useState<string[]>([]);
   const [moviesLoading, setMoviesLoading] = useState(isOctober);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const guestEmails = hostEpisode ? splitEmails(guestText) : [];
+  const badEmail = guestEmails.find((e) => !EMAIL_RE.test(e));
+  const guestError = badEmail
+    ? `Not a valid email address: ${badEmail}`
+    : guestEmails.length > MAX_GUEST_EMAILS
+      ? `Add at most ${MAX_GUEST_EMAILS} guest emails`
+      : null;
 
   const availableMovies = STEPHEN_KING_MOVIES.filter((m) => !bookedMovies.includes(m));
 
@@ -56,6 +79,10 @@ export default function BookingModal({ slot, hostEpisode = false, onClose, onBoo
   }, [isOctober]);
 
   const handleSubmit = async () => {
+    if (guestError) {
+      setGuestTouched(true);
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -69,6 +96,7 @@ export default function BookingModal({ slot, hostEpisode = false, onClose, onBoo
           slotEnd: slot.end,
           topic,
           solo: new URLSearchParams(window.location.search).get('solo') ?? undefined,
+          ...(hostEpisode ? { guestEmails } : {}),
         }),
       });
       if (res.status === 409) setSlotTaken(true);
@@ -76,8 +104,8 @@ export default function BookingModal({ slot, hostEpisode = false, onClose, onBoo
         const data = await res.json().catch(() => ({})) as { error?: string };
         throw new Error(data.error ?? 'Booking failed');
       }
-      const data = await res.json() as { zoomJoinUrl?: string };
-      onBooked(data.zoomJoinUrl);
+      const data = await res.json() as { zoomJoinUrl?: string; invited?: string[] };
+      onBooked(data.zoomJoinUrl, data.invited);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Booking failed');
       setSubmitting(false);
@@ -101,7 +129,11 @@ export default function BookingModal({ slot, hostEpisode = false, onClose, onBoo
           {hostEpisode ? 'Schedule Episode' : 'Confirm Booking'}
         </h2>
         {hostEpisode && (
-          <p className="text-gray-500 text-sm">Host-only episode, no guest. It goes on the recordings calendar; no invites are sent.</p>
+          <p className="text-gray-500 text-sm">
+            {guestEmails.length > 0
+              ? 'Guests get the calendar invite with the Zoom link.'
+              : 'No guest emails: it goes on the recordings calendar and nobody gets an invite.'}
+          </p>
         )}
         <p className="text-gray-500 text-sm mb-6">{timeLabel}</p>
 
@@ -135,13 +167,37 @@ export default function BookingModal({ slot, hostEpisode = false, onClose, onBoo
           />
         )}
 
+        {hostEpisode && (
+          <>
+            <label htmlFor="guest-emails" className="block mb-2 text-sm font-semibold text-ot-black">
+              Guest emails (optional)
+            </label>
+            <input
+              id="guest-emails"
+              type="text"
+              inputMode="email"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={guestText}
+              onChange={(e) => setGuestText(e.target.value)}
+              onBlur={() => setGuestTouched(true)}
+              placeholder="guest@example.com, another@example.com"
+              className="w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-base text-ot-black placeholder-gray-400 focus:outline-none focus:border-ot-black transition-colors"
+            />
+            <p className={`mt-1 mb-6 text-xs ${guestTouched && guestError ? 'text-red-600' : 'text-gray-500'}`}>
+              {(guestTouched && guestError) || 'Separate multiple emails with commas.'}
+            </p>
+          </>
+        )}
+
         {error && (
           <p className="text-red-600 text-sm mb-4">{error}</p>
         )}
 
         <button
           onClick={handleSubmit}
-          disabled={submitting || slotTaken || ((isOctober || hostEpisode) && !topic.trim())}
+          disabled={submitting || slotTaken || (guestTouched && !!guestError) || ((isOctober || hostEpisode) && !topic.trim())}
           className="w-full bg-ot-yellow text-ot-onbg font-display text-lg rounded-xl py-4 disabled:opacity-50 active:scale-95 transition-transform shadow-lg"
         >
           {submitting
