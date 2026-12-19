@@ -101,7 +101,7 @@ export default function BookingModal({ slot, hostEpisode = false, onClose, onBoo
           {hostEpisode ? 'Schedule Episode' : 'Confirm Booking'}
         </h2>
         {hostEpisode && (
-          <p className="text-gray-500 text-sm">Host-only episode, no guest. Both hosts get the invite.</p>
+          <p className="text-gray-500 text-sm">Host-only episode, no guest. It goes on the recordings calendar; no invites are sent.</p>
         )}
         <p className="text-gray-500 text-sm mb-6">{timeLabel}</p>
 

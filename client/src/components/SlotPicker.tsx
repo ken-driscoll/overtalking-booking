@@ -31,7 +31,7 @@ export default function SlotPicker({ user, onSignOut, coverImage }: Props) {
           <div>
             <h2 className="font-display text-3xl text-ot-onbg">Episode scheduled!</h2>
             <p className="mt-2 text-ot-onbg/70 text-base">
-              It's on the recordings calendar and both hosts were invited.
+              It's on the recordings calendar. No invites were sent.
             </p>
             {zoomUrl ? (
               <a
