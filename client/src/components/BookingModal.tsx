@@ -7,7 +7,8 @@ interface Props {
   slot: Slot;
   // Host-only episode: posts to /api/host-episode, requires a free-text topic.
   hostEpisode?: boolean;
-  onClose: () => void;
+  // refresh: true when the server said the slot is gone, so the list is stale.
+  onClose: (refresh?: boolean) => void;
   onBooked: (zoomUrl?: string) => void;
 }
 
@@ -17,6 +18,7 @@ export default function BookingModal({ slot, hostEpisode = false, onClose, onBoo
   const [topic, setTopic] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [slotTaken, setSlotTaken] = useState(false);
   const [bookedMovies, setBookedMovies] = useState<string[]>([]);
   const [moviesLoading, setMoviesLoading] = useState(isOctober);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -60,8 +62,16 @@ export default function BookingModal({ slot, hostEpisode = false, onClose, onBoo
       const res = await fetch(hostEpisode ? '/api/host-episode' : '/api/book', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ slotStart: slot.start, slotEnd: slot.end, topic }),
+        // solo is only read by /api/host-episode, to re-check availability with
+        // the same blackout rules the slot list was fetched with.
+        body: JSON.stringify({
+          slotStart: slot.start,
+          slotEnd: slot.end,
+          topic,
+          solo: new URLSearchParams(window.location.search).get('solo') ?? undefined,
+        }),
       });
+      if (res.status === 409) setSlotTaken(true);
       if (!res.ok) {
         const data = await res.json().catch(() => ({})) as { error?: string };
         throw new Error(data.error ?? 'Booking failed');
@@ -77,10 +87,10 @@ export default function BookingModal({ slot, hostEpisode = false, onClose, onBoo
   return (
     <div
       className="fixed inset-0 z-50 flex flex-col justify-end"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(slotTaken); }}
     >
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/40" onClick={() => onClose(slotTaken)} />
 
       {/* Sheet */}
       <div className="relative bg-white rounded-t-3xl px-6 pt-5 pb-10 shadow-2xl animate-slide-up">
@@ -131,7 +141,7 @@ export default function BookingModal({ slot, hostEpisode = false, onClose, onBoo
 
         <button
           onClick={handleSubmit}
-          disabled={submitting || ((isOctober || hostEpisode) && !topic.trim())}
+          disabled={submitting || slotTaken || ((isOctober || hostEpisode) && !topic.trim())}
           className="w-full bg-ot-yellow text-ot-onbg font-display text-lg rounded-xl py-4 disabled:opacity-50 active:scale-95 transition-transform shadow-lg"
         >
           {submitting
@@ -140,7 +150,7 @@ export default function BookingModal({ slot, hostEpisode = false, onClose, onBoo
         </button>
 
         <button
-          onClick={onClose}
+          onClick={() => onClose(slotTaken)}
           className="w-full mt-3 text-gray-500 text-sm py-2"
         >
           Cancel

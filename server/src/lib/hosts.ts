@@ -11,7 +11,8 @@ export function getHostEmails(): string[] {
     .filter(Boolean);
 }
 
-// Google returns verified emails, so an exact case-insensitive match is enough.
+// verify-token only creates a session for a Google-verified email issued to
+// this app's client ID, so an exact case-insensitive match is enough here.
 export function isHost(email: string | undefined): boolean {
   if (!email) return false;
   return getHostEmails().includes(email.trim().toLowerCase());

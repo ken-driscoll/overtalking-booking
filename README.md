@@ -79,7 +79,7 @@ HOST_EMAILS=host-one@example.com,host-two@example.com
 
 A signed-in host sees an **Episode (no guest) / Book as guest** switch above the slot list (host mode is the default). Scheduling an episode:
 
-- uses the same slots guests see (and, like any recording, blocks that day for guests)
+- uses the same slots guests see (and, like any recording, blocks that day for guests); the server re-checks the slot is still open and rejects it otherwise, so two hosts can't book the same day from stale pages
 - requires a topic, which becomes the event title as-is
 - creates a Zoom meeting and a recordings-calendar event that invites every address in `HOST_EMAILS`, with a description starting `Host-only episode (no guest)`
 - sends a Pushover notification titled `Host episode scheduled: <topic>` instead of `New booking`

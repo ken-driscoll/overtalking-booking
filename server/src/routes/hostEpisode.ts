@@ -4,6 +4,7 @@ import { createZoomMeeting } from '../lib/zoom.js';
 import { sendPushoverNotification } from '../lib/pushover.js';
 import { formatCtLabel, parseSlotTimes } from '../lib/booking.js';
 import { getHostEmails, requireHost } from '../lib/hosts.js';
+import { getAvailableSlots, parseSoloNames } from '../lib/slots.js';
 
 const router = Router();
 
@@ -15,10 +16,11 @@ const MAX_TOPIC_LENGTH = 200;
 router.post('/', requireHost, async (req, res) => {
   const user = req.session!.user!;
 
-  const { slotStart, slotEnd, topic } = req.body as {
+  const { slotStart, slotEnd, topic, solo } = req.body as {
     slotStart?: string;
     slotEnd?: string;
     topic?: string;
+    solo?: string;
   };
 
   const times = parseSlotTimes(slotStart, slotEnd);
@@ -37,6 +39,30 @@ router.post('/', requireHost, async (req, res) => {
   }
   if (summary.length > MAX_TOPIC_LENGTH) {
     res.status(400).json({ error: `Topic must be ${MAX_TOPIC_LENGTH} characters or fewer` });
+    return;
+  }
+
+  // The client's slot list can be stale (both hosts with the page open, or a
+  // guest booking in the meantime), so re-check against the calendars before
+  // creating anything. `solo` mirrors the ?solo= the list was fetched with, so
+  // a slot opened up by ignoring a cohost's blackout still validates.
+  // Check-then-insert isn't atomic; two requests within the same second can
+  // still both pass, which is acceptable for two hosts.
+  let available;
+  try {
+    available = await getAvailableSlots(parseSoloNames(solo));
+  } catch (err) {
+    console.error('Availability check failed:', err);
+    res.status(500).json({ error: 'Could not check availability' });
+    return;
+  }
+  const stillOpen = available.some(
+    (s) =>
+      new Date(s.start).getTime() === start.getTime() &&
+      new Date(s.end).getTime() === end.getTime()
+  );
+  if (!stillOpen) {
+    res.status(409).json({ error: 'That time is no longer available. Pick another slot.' });
     return;
   }
 

@@ -178,7 +178,7 @@ export default function SlotPicker({ user, onSignOut, coverImage }: Props) {
         <BookingModal
           slot={selectedSlot}
           hostEpisode={hostMode}
-          onClose={() => setSelectedSlot(null)}
+          onClose={(refresh) => { setSelectedSlot(null); if (refresh) refetch(); }}
           onBooked={(url) => { setSelectedSlot(null); setZoomUrl(url ?? null); setBooked(true); }}
         />
       )}
