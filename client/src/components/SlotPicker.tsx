@@ -15,6 +15,8 @@ export default function SlotPicker({ user, onSignOut, coverImage }: Props) {
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
   const [booked, setBooked] = useState(false);
   const [zoomUrl, setZoomUrl] = useState<string | null>(null);
+  // Hosts land in host-episode mode; booking as a guest is the unusual case for them.
+  const [hostMode, setHostMode] = useState(!!user.isHost);
 
   const handleSignOut = async () => {
     await fetch('/api/auth/signout', { method: 'POST' });
@@ -25,12 +27,35 @@ export default function SlotPicker({ user, onSignOut, coverImage }: Props) {
     return (
       <div className="min-h-dvh bg-ot-yellow flex flex-col items-center justify-center px-6 text-center gap-6">
         <img src={coverImage} alt="Overtalking" className="w-40 h-40 rounded-2xl shadow-xl" />
-        <div>
-          <h2 className="font-display text-3xl text-ot-onbg">You're booked!</h2>
-          <p className="mt-2 text-ot-onbg/70 text-base">
-            Check your email for a calendar invite from Ken &amp; CJ.
-          </p>
-        </div>
+        {hostMode ? (
+          <div>
+            <h2 className="font-display text-3xl text-ot-onbg">Episode scheduled!</h2>
+            <p className="mt-2 text-ot-onbg/70 text-base">
+              It's on the recordings calendar and both hosts were invited.
+            </p>
+            {zoomUrl ? (
+              <a
+                href={zoomUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="block mt-3 text-ot-onbg font-semibold underline break-all"
+              >
+                {zoomUrl}
+              </a>
+            ) : (
+              <p className="mt-3 text-ot-onbg font-semibold">
+                Zoom meeting couldn't be created. Add a link to the event by hand.
+              </p>
+            )}
+          </div>
+        ) : (
+          <div>
+            <h2 className="font-display text-3xl text-ot-onbg">You're booked!</h2>
+            <p className="mt-2 text-ot-onbg/70 text-base">
+              Check your email for a calendar invite from Ken &amp; CJ.
+            </p>
+          </div>
+        )}
         <button
           onClick={() => { setBooked(false); setZoomUrl(null); refetch(); }}
           className="bg-white/60 text-ot-black font-semibold rounded-xl px-8 py-3 active:scale-95 transition-transform"
@@ -50,7 +75,9 @@ export default function SlotPicker({ user, onSignOut, coverImage }: Props) {
             <img src={coverImage} alt="" className="w-9 h-9 rounded-lg object-cover" />
             <div>
               <p className="font-display text-lg text-ot-onbg leading-none">Overtalking</p>
-              <p className="text-xs text-ot-onbg/60 font-medium">Book a recording</p>
+              <p className="text-xs text-ot-onbg/60 font-medium">
+                {hostMode ? 'Schedule an episode' : 'Book a recording'}
+              </p>
             </div>
           </div>
           <button
@@ -70,6 +97,31 @@ export default function SlotPicker({ user, onSignOut, coverImage }: Props) {
         <p className="text-ot-onbg/60 text-sm mt-0.5">
           All times in Central Time. Sessions are 1 hour.
         </p>
+
+        {user.isHost && (
+          <div
+            role="radiogroup"
+            aria-label="Booking type"
+            className="mt-4 grid grid-cols-2 gap-1 bg-ot-onbg/10 rounded-xl p-1"
+          >
+            {[
+              { value: true, label: 'Episode (no guest)' },
+              { value: false, label: 'Book as guest' },
+            ].map((opt) => (
+              <button
+                key={opt.label}
+                role="radio"
+                aria-checked={hostMode === opt.value}
+                onClick={() => setHostMode(opt.value)}
+                className={`rounded-lg py-2 text-sm font-semibold transition-colors ${
+                  hostMode === opt.value ? 'bg-white text-ot-black shadow-sm' : 'text-ot-onbg/70'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Slot list */}
@@ -113,7 +165,7 @@ export default function SlotPicker({ user, onSignOut, coverImage }: Props) {
                     <p className="text-gray-400 text-xs mt-0.5">1 hour · Central Time</p>
                   </div>
                   <span className="bg-ot-yellow text-ot-onbg text-sm font-bold rounded-xl px-4 py-2">
-                    Book
+                    {hostMode ? 'Schedule' : 'Book'}
                   </span>
                 </button>
               ))}
@@ -125,7 +177,8 @@ export default function SlotPicker({ user, onSignOut, coverImage }: Props) {
       {selectedSlot && (
         <BookingModal
           slot={selectedSlot}
-          onClose={() => setSelectedSlot(null)}
+          hostEpisode={hostMode}
+          onClose={(refresh) => { setSelectedSlot(null); if (refresh) refetch(); }}
           onBooked={(url) => { setSelectedSlot(null); setZoomUrl(url ?? null); setBooked(true); }}
         />
       )}

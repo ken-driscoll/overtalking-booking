@@ -5,6 +5,9 @@ import SlotPicker from './components/SlotPicker.tsx';
 export interface User {
   email: string;
   name: string;
+  // From the server's HOST_EMAILS allowlist. Only shows the host UI; the
+  // server enforces the check on /api/host-episode itself.
+  isHost?: boolean;
 }
 
 const THEMES = {

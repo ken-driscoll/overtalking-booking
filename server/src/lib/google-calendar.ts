@@ -51,30 +51,44 @@ export async function listEvents(
   });
 }
 
+// Machine-readable marker on every recording event this app creates, stored in
+// the event's private extended properties (invisible to attendees). Consumers
+// such as the publishing pipeline should branch on this, not on attendees:
+// host-only episodes invite the hosts, so "has attendees" does not mean "has a
+// guest". Events created before this existed have no marker; treat those as guest.
+export const EPISODE_TYPE_KEY = 'otEpisodeType';
+export const BOOKED_BY_KEY = 'otBookedBy';
+export type EpisodeType = 'guest' | 'host-only';
+
+export interface Attendee {
+  email: string;
+  displayName?: string;
+}
+
 export async function createEvent(
   calendarId: string,
   {
     start,
     end,
     summary,
-    guestEmail,
-    guestName,
+    description,
+    attendees,
     zoomJoinUrl,
+    episodeType,
+    bookedBy,
   }: {
     start: Date;
     end: Date;
     summary: string;
-    guestEmail: string;
-    guestName: string;
+    description: string;
+    attendees: Attendee[];
     zoomJoinUrl?: string;
+    episodeType: EpisodeType;
+    bookedBy: string;
   }
 ): Promise<string> {
   const auth = getOAuth2Client();
   const calendar = google.calendar({ version: 'v3', auth });
-
-  const description = zoomJoinUrl
-    ? `Recording session with ${guestName} on the Overtalking Podcast.\n\nJoin Zoom Meeting: ${zoomJoinUrl}`
-    : `Recording session with ${guestName} on the Overtalking Podcast.`;
 
   const res = await calendar.events.insert({
     calendarId,
@@ -84,8 +98,11 @@ export async function createEvent(
       location: zoomJoinUrl,
       start: { dateTime: start.toISOString(), timeZone: 'America/Chicago' },
       end: { dateTime: end.toISOString(), timeZone: 'America/Chicago' },
-      attendees: [{ email: guestEmail, displayName: guestName }],
-      description,
+      attendees,
+      description: zoomJoinUrl ? `${description}\n\nJoin Zoom Meeting: ${zoomJoinUrl}` : description,
+      extendedProperties: {
+        private: { [EPISODE_TYPE_KEY]: episodeType, [BOOKED_BY_KEY]: bookedBy },
+      },
     },
   });
 
