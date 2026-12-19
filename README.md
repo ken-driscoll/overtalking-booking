@@ -81,12 +81,12 @@ A signed-in host sees an **Episode (no guest) / Book as guest** switch above the
 
 - uses the same slots guests see (and, like any recording, blocks that day for guests); the server re-checks the slot is still open and rejects it otherwise, so two hosts can't book the same day from stale pages
 - requires a topic, which becomes the event title as-is
-- creates a Zoom meeting and a recordings-calendar event that invites every address in `HOST_EMAILS`, with a description starting `Host-only episode (no guest)`
+- creates a Zoom meeting and a recordings-calendar event with no attendees (nobody gets an invite email), with a description starting `Host-only episode (no guest)`
 - sends a Pushover notification titled `Host episode scheduled: <topic>` instead of `New booking`
 
 The server checks `HOST_EMAILS` on every request to `POST /api/host-episode`, so non-hosts get a `403` even calling the API directly. Host status is never stored in the session cookie: removing an address and restarting revokes access immediately.
 
-Every event this app creates carries private extended properties: `otEpisodeType` (`guest` or `host-only`) and `otBookedBy` (the signed-in email). Use `otEpisodeType` to tell episode types apart; don't infer it from attendees, since host-only events have the hosts as attendees. Events from before this change have neither property and are all guest bookings.
+Every event this app creates carries private extended properties: `otEpisodeType` (`guest` or `host-only`) and `otBookedBy` (the signed-in email). Use `otEpisodeType` to tell episode types apart; don't infer it from attendees. Events from before this change have neither property and are all guest bookings.
 
 ## Deploy
 

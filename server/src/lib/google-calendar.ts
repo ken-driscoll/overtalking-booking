@@ -54,8 +54,8 @@ export async function listEvents(
 // Machine-readable marker on every recording event this app creates, stored in
 // the event's private extended properties (invisible to attendees). Consumers
 // such as the publishing pipeline should branch on this, not on attendees:
-// host-only episodes invite the hosts, so "has attendees" does not mean "has a
-// guest". Events created before this existed have no marker; treat those as guest.
+// host-only episodes have no attendees today, but don't rely on that to tell
+// the types apart. Events created before this existed have no marker; treat those as guest.
 export const EPISODE_TYPE_KEY = 'otEpisodeType';
 export const BOOKED_BY_KEY = 'otBookedBy';
 export type EpisodeType = 'guest' | 'host-only';

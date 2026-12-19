@@ -3,7 +3,7 @@ import { createEvent } from '../lib/google-calendar.js';
 import { createZoomMeeting } from '../lib/zoom.js';
 import { sendPushoverNotification } from '../lib/pushover.js';
 import { formatCtLabel, parseSlotTimes } from '../lib/booking.js';
-import { getHostEmails, requireHost } from '../lib/hosts.js';
+import { requireHost } from '../lib/hosts.js';
 import { getAvailableSlots, parseSoloNames } from '../lib/slots.js';
 
 const router = Router();
@@ -80,7 +80,9 @@ router.post('/', requireHost, async (req, res) => {
       end,
       summary,
       description: `Host-only episode (no guest) of the Overtalking Podcast.\nScheduled by ${user.name}.`,
-      attendees: getHostEmails().map((email) => ({ email })),
+      // No attendees: the event lives on the recordings calendar only, and
+      // nobody gets an invite email.
+      attendees: [],
       zoomJoinUrl,
       episodeType: 'host-only',
       bookedBy: user.email,
