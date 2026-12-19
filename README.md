@@ -69,6 +69,25 @@ Names are matched case-insensitively against the blackout event title on a word 
 
 This is independent of `?theme=`; combine them freely (`?theme=october&solo=cj`). To make another person available to the param, add them to `SOLO_PATTERNS` in `server/src/lib/slots.ts`.
 
+## Host-only episodes
+
+Hosts can schedule an episode with no guest through the same site, so the recordings calendar stays the single schedule. Set `HOST_EMAILS` in `.env` to the hosts' Google account emails, comma-separated:
+
+```bash
+HOST_EMAILS=host-one@example.com,host-two@example.com
+```
+
+A signed-in host sees an **Episode (no guest) / Book as guest** switch above the slot list (host mode is the default). Scheduling an episode:
+
+- uses the same slots guests see (and, like any recording, blocks that day for guests)
+- requires a topic, which becomes the event title as-is
+- creates a Zoom meeting and a recordings-calendar event that invites every address in `HOST_EMAILS`, with a description starting `Host-only episode (no guest)`
+- sends a Pushover notification titled `Host episode scheduled: <topic>` instead of `New booking`
+
+The server checks `HOST_EMAILS` on every request to `POST /api/host-episode`, so non-hosts get a `403` even calling the API directly. Host status is never stored in the session cookie: removing an address and restarting revokes access immediately.
+
+Every event this app creates carries private extended properties: `otEpisodeType` (`guest` or `host-only`) and `otBookedBy` (the signed-in email). Use `otEpisodeType` to tell episode types apart; don't infer it from attendees, since host-only events have the hosts as attendees. Events from before this change have neither property and are all guest bookings.
+
 ## Deploy
 
 ```bash

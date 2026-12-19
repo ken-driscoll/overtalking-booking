@@ -34,6 +34,10 @@ Vite proxies `/api/*` to Express in dev (`client/vite.config.ts`), so the client
 3. Sends a Pushover push notification to the host with guest name, email, and formatted CT start time (`server/src/lib/pushover.ts`) — fire-and-forget, failure doesn't affect the booking response
 4. Returns `{ eventLink, zoomJoinUrl }` to the client
 
+**Host-only episodes (`POST /api/host-episode`, `server/src/routes/hostEpisode.ts`):** Hosts schedule guestless episodes through the same slot picker. `HOST_EMAILS` (comma-separated, case-insensitive) is the allowlist, read per request by `server/src/lib/hosts.ts`; the `requireHost` middleware returns 403 to anyone else. `isHost` is computed on each `/api/auth/me` and `verify-token` response and is **never stored in the session cookie**, so a stale cookie can't keep host rights. The route requires a topic (≤200 chars, used verbatim as the summary), creates Zoom + a recordings event with every `HOST_EMAILS` address as an attendee and a description starting `Host-only episode (no guest)`, and sends a `Host episode scheduled` Pushover instead of `New booking`. It's a separate route rather than a flag on `/api/book` so the guest path stays untouched and the check can't be bypassed by omitting a field. Client side, `User.isHost` shows an Episode / Book-as-guest switch in `SlotPicker` (host mode by default) and `BookingModal`'s `hostEpisode` prop swaps the endpoint, requires the topic, and skips the October film dropdown. Host episodes use the same slots as guests; no host-only times exist.
+
+**Episode-type marker:** `createEvent` writes private extended properties `otEpisodeType` (`guest` | `host-only`) and `otBookedBy` on every event (keys exported from `google-calendar.ts`). Downstream tools should branch on `otEpisodeType`, not attendees. Events created before this have no marker and are guest bookings.
+
 **Slot availability (`GET /api/slots`):** Fetches events from both the recordings calendar and the blackout calendar for the next 8 weeks, then filters a generated list of candidate slots against them. Weekdays: 7:00 PM CT only. Weekends: 1:00, 1:30, 2:00, 2:30, 3:00 PM CT (all ending by 4 PM). All slot logic is in `server/src/lib/slots.ts`, timezone handled with `date-fns-tz` using `America/Chicago`.
 
 The route accepts an optional `?solo=cj,ken` query param, forwarded verbatim by `useSlots.ts` from the page URL and validated server-side by `parseSoloNames`. Each name maps to a word-boundary regex in `SOLO_PATTERNS`; matching blackout events are dropped from the list *before* slots are tested against it, so a slot only frees up when every blackout covering it is ignorable. This is orthogonal to the seasonal themes — no theme implies a `solo` value.
@@ -61,6 +65,6 @@ The `.env` lives at `/opt/appdata/overtalking-booking/.env` on infra-services. `
 
 ## Environment
 
-`.env` lives at the project root and is loaded by the server via `dotenv` at startup. The client needs `VITE_GOOGLE_CLIENT_ID` in `client/.env.local` for local dev (Vite build-time injection). See `.env.example` and `client/.env.example` for all required variables.
+`.env` lives at the project root and is loaded by the server via `dotenv` at startup. `HOST_EMAILS` must be set on infra-services for host scheduling to work; empty disables it. The client needs `VITE_GOOGLE_CLIENT_ID` in `client/.env.local` for local dev (Vite build-time injection). See `.env.example` and `client/.env.example` for all required variables.
 
 The one-time refresh token for the Overtalking Google account is obtained by running `npx tsx scripts/get-refresh-token.ts` with `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` set — starts a local HTTP server on port 8080 to catch the OAuth redirect.

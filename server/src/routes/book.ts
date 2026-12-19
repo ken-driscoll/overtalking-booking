@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { createEvent } from '../lib/google-calendar.js';
 import { createZoomMeeting } from '../lib/zoom.js';
 import { sendPushoverNotification } from '../lib/pushover.js';
+import { formatCtLabel, parseSlotTimes } from '../lib/booking.js';
 
 const router = Router();
 
@@ -18,17 +19,12 @@ router.post('/', async (req, res) => {
     topic?: string;
   };
 
-  if (!slotStart || !slotEnd) {
-    res.status(400).json({ error: 'slotStart and slotEnd are required' });
+  const times = parseSlotTimes(slotStart, slotEnd);
+  if ('error' in times) {
+    res.status(400).json({ error: times.error });
     return;
   }
-
-  const start = new Date(slotStart);
-  const end = new Date(slotEnd);
-  if (isNaN(start.getTime()) || isNaN(end.getTime())) {
-    res.status(400).json({ error: 'Invalid slot times' });
-    return;
-  }
+  const { start, end } = times;
 
   const summary = topic?.trim() ? topic.trim() : 'Recording';
 
@@ -46,19 +42,16 @@ router.post('/', async (req, res) => {
       start,
       end,
       summary,
-      guestEmail: user.email,
-      guestName: user.name,
+      description: `Recording session with ${user.name} on the Overtalking Podcast.`,
+      attendees: [{ email: user.email, displayName: user.name }],
       zoomJoinUrl,
+      episodeType: 'guest',
+      bookedBy: user.email,
     });
 
-    const startLabel = new Date(slotStart).toLocaleString('en-US', {
-      weekday: 'long', month: 'long', day: 'numeric',
-      hour: 'numeric', minute: '2-digit',
-      timeZone: 'America/Chicago', timeZoneName: 'short',
-    });
     sendPushoverNotification(
       `New booking: ${summary}`,
-      `${user.name} (${user.email})\n${startLabel}`
+      `${user.name} (${user.email})\n${formatCtLabel(start)}`
     ).catch((e) => console.error('Pushover error:', e));
 
     res.json({ ok: true, eventLink, zoomJoinUrl });

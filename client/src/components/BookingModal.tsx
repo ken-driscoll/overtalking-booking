@@ -5,12 +5,15 @@ import { STEPHEN_KING_MOVIES } from '../data/stephenKingMovies.ts';
 
 interface Props {
   slot: Slot;
+  // Host-only episode: posts to /api/host-episode, requires a free-text topic.
+  hostEpisode?: boolean;
   onClose: () => void;
   onBooked: (zoomUrl?: string) => void;
 }
 
-export default function BookingModal({ slot, onClose, onBooked }: Props) {
-  const isOctober = theme.id === 'october';
+export default function BookingModal({ slot, hostEpisode = false, onClose, onBooked }: Props) {
+  // Hosts can pick any topic, so the October film dropdown is guest-only.
+  const isOctober = theme.id === 'october' && !hostEpisode;
   const [topic, setTopic] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,13 +57,13 @@ export default function BookingModal({ slot, onClose, onBooked }: Props) {
     setSubmitting(true);
     setError(null);
     try {
-      const res = await fetch('/api/book', {
+      const res = await fetch(hostEpisode ? '/api/host-episode' : '/api/book', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ slotStart: slot.start, slotEnd: slot.end, topic }),
       });
       if (!res.ok) {
-        const data = await res.json() as { error?: string };
+        const data = await res.json().catch(() => ({})) as { error?: string };
         throw new Error(data.error ?? 'Booking failed');
       }
       const data = await res.json() as { zoomJoinUrl?: string };
@@ -84,11 +87,16 @@ export default function BookingModal({ slot, onClose, onBooked }: Props) {
         {/* Drag handle */}
         <div className="w-10 h-1 bg-gray-200 rounded-full mx-auto mb-6" />
 
-        <h2 className="font-display text-2xl text-ot-black mb-1">Confirm Booking</h2>
+        <h2 className="font-display text-2xl text-ot-black mb-1">
+          {hostEpisode ? 'Schedule Episode' : 'Confirm Booking'}
+        </h2>
+        {hostEpisode && (
+          <p className="text-gray-500 text-sm">Host-only episode, no guest. Both hosts get the invite.</p>
+        )}
         <p className="text-gray-500 text-sm mb-6">{timeLabel}</p>
 
         <label className="block mb-2 text-sm font-semibold text-ot-black">
-          {isOctober ? 'Movie' : 'Movie or topic'}
+          {isOctober ? 'Movie' : hostEpisode ? 'Movie or topic (required)' : 'Movie or topic'}
         </label>
         {isOctober ? (
           <select
@@ -111,7 +119,8 @@ export default function BookingModal({ slot, onClose, onBooked }: Props) {
             type="text"
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
-            placeholder="Movie title (optional)"
+            placeholder={hostEpisode ? 'Movie title or topic' : 'Movie title (optional)'}
+            maxLength={200}
             className="w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-base text-ot-black placeholder-gray-400 focus:outline-none focus:border-ot-black transition-colors mb-6"
           />
         )}
@@ -122,10 +131,12 @@ export default function BookingModal({ slot, onClose, onBooked }: Props) {
 
         <button
           onClick={handleSubmit}
-          disabled={submitting || (isOctober && !topic)}
+          disabled={submitting || ((isOctober || hostEpisode) && !topic.trim())}
           className="w-full bg-ot-yellow text-ot-onbg font-display text-lg rounded-xl py-4 disabled:opacity-50 active:scale-95 transition-transform shadow-lg"
         >
-          {submitting ? 'Booking…' : 'Confirm Booking'}
+          {submitting
+            ? (hostEpisode ? 'Scheduling…' : 'Booking…')
+            : (hostEpisode ? 'Schedule Episode' : 'Confirm Booking')}
         </button>
 
         <button

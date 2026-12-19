@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { isHost } from '../lib/hosts.js';
 
 const router = Router();
 
@@ -29,7 +30,7 @@ router.post('/verify-token', async (req, res) => {
       name: info.name ?? info.email,
     };
 
-    res.json({ email: info.email, name: info.name });
+    res.json({ email: info.email, name: info.name ?? info.email, isHost: isHost(info.email) });
   } catch {
     res.status(401).json({ error: 'Token verification failed' });
   }
@@ -46,7 +47,8 @@ router.get('/me', (req, res) => {
     res.status(401).json({ error: 'Not authenticated' });
     return;
   }
-  res.json(user);
+  // isHost is computed per request from HOST_EMAILS, never stored in the cookie.
+  res.json({ ...user, isHost: isHost(user.email) });
 });
 
 export default router;
