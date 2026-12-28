@@ -10,6 +10,12 @@ const WEEKS_AHEAD = 8;
 // stays blocked. Add a name here to make it available to the param.
 const SOLO_PATTERNS = { cj: /\bcj\b/i, ken: /\bken\b/i } as const;
 
+// A blackout-calendar event whose title starts with this doesn't block anything:
+// it gives every day it touches the weekend slots, for weekdays the hosts have
+// off work. Anchored to the start so "No weekend hours" stays a blackout; a
+// mistyped title also stays a blackout, so typos close slots, never open them.
+const WEEKEND_HOURS_PATTERN = /^\s*weekend hours\b/i;
+
 export type SoloName = keyof typeof SOLO_PATTERNS;
 
 // Unknown names are dropped silently, so a typo degrades to normal behavior.
@@ -77,10 +83,17 @@ export async function getAvailableSlots(soloNames: SoloName[] = []): Promise<Slo
   const now = new Date();
   const windowEnd = addWeeks(now, WEEKS_AHEAD);
 
-  const [recordingEvents, blackoutEvents] = await Promise.all([
+  const [recordingEvents, blackoutCalendarEvents] = await Promise.all([
     listEvents(process.env.RECORDINGS_CALENDAR_ID!, now, windowEnd),
     listEvents(process.env.BLACKOUT_CALENDAR_ID!, now, windowEnd),
   ]);
+
+  const weekendHoursEvents = blackoutCalendarEvents.filter((e) =>
+    WEEKEND_HOURS_PATTERN.test(e.summary)
+  );
+  const blackoutEvents = blackoutCalendarEvents.filter(
+    (e) => !WEEKEND_HOURS_PATTERN.test(e.summary)
+  );
 
   // Dropping the ignorable events up front means a slot only opens up when every
   // event blocking it is ignorable — one unrelated blackout still blocks it.
@@ -109,8 +122,10 @@ export async function getAvailableSlots(soloNames: SoloName[] = []): Promise<Slo
     const hasRecording = recordingEvents.some((e) => overlaps(dayStart, dayEnd, e.start, e.end));
     if (hasRecording) continue;
 
-    const weekend = isWeekend(zonedDay);
-    const candidates = weekend ? weekendSlots() : weekdaySlots();
+    const useWeekendHours =
+      isWeekend(zonedDay) ||
+      weekendHoursEvents.some((e) => overlaps(dayStart, dayEnd, e.start, e.end));
+    const candidates = useWeekendHours ? weekendSlots() : weekdaySlots();
 
     for (const { hour, minute } of candidates) {
       const slotStartLocal = new Date(
