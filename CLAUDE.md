@@ -40,6 +40,8 @@ Vite proxies `/api/*` to Express in dev (`client/vite.config.ts`), so the client
 
 **Slot availability (`GET /api/slots`):** Fetches events from both the recordings calendar and the blackout calendar for the next 8 weeks, then filters a generated list of candidate slots against them. Weekdays: 7:00 PM CT only. Weekends: 1:00, 1:30, 2:00, 2:30, 3:00 PM CT (all ending by 4 PM). All slot logic is in `server/src/lib/slots.ts`, timezone handled with `date-fns-tz` using `America/Chicago`.
 
+**Weekend hours on a weekday:** For a weekday the hosts have off work, add an all-day event to the blackout calendar whose title starts with `Weekend hours` (case-insensitive, e.g. `Weekend hours: MLK Day`). Every CT day it touches gets the weekend slots *instead of* 7:00 PM, for guests and hosts alike. These events never block slots, regardless of `solo`; other blackouts and existing recordings on the day still do. Any other title, including a typo, is an ordinary blackout. Matched by `WEEKEND_HOURS_PATTERN` in `slots.ts`.
+
 The route accepts an optional `?solo=cj,ken` query param, forwarded verbatim by `useSlots.ts` from the page URL and validated server-side by `parseSoloNames`. Each name maps to a word-boundary regex in `SOLO_PATTERNS`; matching blackout events are dropped from the list *before* slots are tested against it, so a slot only frees up when every blackout covering it is ignorable. This is orthogonal to the seasonal themes — no theme implies a `solo` value.
 
 **Google Calendar** uses a pre-authorized refresh token stored in `.env` (`GOOGLE_REFRESH_TOKEN`) for the `overtalkingpod@gmail.com` account — no per-request OAuth needed. The OAuth2 client is created fresh per request in `google-calendar.ts`.
