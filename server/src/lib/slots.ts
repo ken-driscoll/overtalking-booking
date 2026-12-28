@@ -44,13 +44,13 @@ function weekdaySlots(): Candidate[] {
 }
 
 function weekendSlots(): Candidate[] {
-  // On-the-hour and half-hour slots from 1pm, ending by 4pm
+  // On-the-hour and half-hour slots from 2pm, ending by 5pm
   return [
-    { hour: 13, minute: 0  }, // 1:00 – 2:00
-    { hour: 13, minute: 30 }, // 1:30 – 2:30
     { hour: 14, minute: 0  }, // 2:00 – 3:00
     { hour: 14, minute: 30 }, // 2:30 – 3:30
     { hour: 15, minute: 0  }, // 3:00 – 4:00
+    { hour: 15, minute: 30 }, // 3:30 – 4:30
+    { hour: 16, minute: 0  }, // 4:00 – 5:00
   ];
 }
 

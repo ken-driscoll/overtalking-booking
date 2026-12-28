@@ -38,7 +38,7 @@ Vite proxies `/api/*` to Express in dev (`client/vite.config.ts`), so the client
 
 **Episode-type marker:** `createEvent` writes private extended properties `otEpisodeType` (`guest` | `host-only`) and `otBookedBy` on every event (keys exported from `google-calendar.ts`). Downstream tools should branch on `otEpisodeType`, not attendees. Events created before this have no marker and are guest bookings.
 
-**Slot availability (`GET /api/slots`):** Fetches events from both the recordings calendar and the blackout calendar for the next 8 weeks, then filters a generated list of candidate slots against them. Weekdays: 7:00 PM CT only. Weekends: 1:00, 1:30, 2:00, 2:30, 3:00 PM CT (all ending by 4 PM). All slot logic is in `server/src/lib/slots.ts`, timezone handled with `date-fns-tz` using `America/Chicago`.
+**Slot availability (`GET /api/slots`):** Fetches events from both the recordings calendar and the blackout calendar for the next 8 weeks, then filters a generated list of candidate slots against them. Weekdays: 7:00 PM CT only. Weekends: every half hour from 2:00 to 4:00 PM CT (all ending by 5 PM). All slot logic is in `server/src/lib/slots.ts`, timezone handled with `date-fns-tz` using `America/Chicago`.
 
 **Weekend hours on a weekday:** For a weekday the hosts have off work, add an all-day event to the blackout calendar whose title starts with `Weekend hours` (case-insensitive, e.g. `Weekend hours: MLK Day`). Every CT day it touches gets the weekend slots *instead of* 7:00 PM, for guests and hosts alike. These events never block slots, regardless of `solo`; other blackouts and existing recordings on the day still do. Any other title, including a typo, is an ordinary blackout. Matched by `WEEKEND_HOURS_PATTERN` in `slots.ts`.
 
@@ -60,7 +60,7 @@ Pushing to `main` triggers GitHub Actions (`.github/workflows/docker.yml`) which
 
 ```bash
 pct exec 110 -- docker compose -f /opt/compose/compose.yml pull overtalking-booking \
-  && docker compose -f /opt/compose/compose.yml up -d overtalking-booking
+  && pct exec 110 -- docker compose -f /opt/compose/compose.yml up -d overtalking-booking
 ```
 
 The `.env` lives at `/opt/appdata/overtalking-booking/.env` on infra-services. `VITE_GOOGLE_CLIENT_ID` must also be set as a GitHub Actions secret for the build.
